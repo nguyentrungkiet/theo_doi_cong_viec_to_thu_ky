@@ -120,7 +120,23 @@ export interface PersonSummary {
   missingDataCount: number;
   mistakeTaskCount: number;
   maxElapsedDays: number | null;
+  // Mutually exclusive buckets for stacked health chart
+  healthCompletedCount: number;
+  healthOnTrackCount: number;
+  healthDueSoonCount: number;
+  healthRiskCount: number; // overdue or has mistake while incomplete
   tasks: TaskItem[];
+}
+
+export interface SmartBriefing {
+  healthScore: number; // 0-100
+  headline: string;
+  subline: string;
+  overdueCount: number;
+  dueSoonCount: number;
+  needsLeadershipCount: number;
+  mistakePeopleCount: number;
+  longestOpenTask: TaskItem | null;
 }
 
 export interface TaskUpdateLog {

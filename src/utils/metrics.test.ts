@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { diffDaysIso, formatDateVi, getPresetDateRange, parseDateToIso } from './dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './filters';
-import { buildPersonStats, computeKpiMetrics, normalizeCongViecRow } from './metrics';
+import { buildPersonStats, buildSmartBriefing, computeKpiMetrics, normalizeCongViecRow } from './metrics';
 import { RawCongViecRow } from '../types/task';
 
 function makeRawTask(overrides: Partial<RawCongViecRow> = {}): RawCongViecRow {
@@ -237,6 +237,8 @@ describe('metrics calculation rules', () => {
       mistakeTaskCount: 1,
       maxElapsedDays: 14,
       avgProgress: 70,
+      healthRiskCount: 1,
+      healthCompletedCount: 0,
     });
     expect(personStats[1]).toMatchObject({
       name: 'Tiến',
@@ -244,11 +246,18 @@ describe('metrics calculation rules', () => {
       completedCount: 1,
       mistakeTaskCount: 0,
       avgProgress: 100,
+      healthCompletedCount: 1,
     });
     expect(personStats[2]).toMatchObject({
       name: 'Tới',
       totalActiveTasks: 0,
       mistakeTaskCount: 0,
     });
+
+    const briefing = buildSmartBriefing(tasks, personStats);
+    expect(briefing.overdueCount).toBe(1);
+    expect(briefing.mistakePeopleCount).toBe(1);
+    expect(briefing.longestOpenTask?.maCV).toBe('CV-101');
+    expect(briefing.healthScore).toBe(50);
   });
 });

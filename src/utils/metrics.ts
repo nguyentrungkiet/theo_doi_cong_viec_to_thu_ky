@@ -8,6 +8,7 @@ import {
   PersonSummary,
   RawCapNhatRow,
   RawCongViecRow,
+  SmartBriefing,
   TaskItem,
   TaskUpdateLog,
 } from '../types/task';
@@ -477,6 +478,16 @@ export function buildPersonStats(
     const elapsedPool = openElapsed.length > 0 ? openElapsed : allElapsed;
     const maxElapsedDays = elapsedPool.length > 0 ? Math.max(...elapsedPool) : null;
 
+    const healthCompletedCount = completedCount;
+    const healthRiskCount = activeTasks.filter(
+      (t) => !t.isCompleted && (t.isOverdue || t.hasMistake)
+    ).length;
+    const healthDueSoonCount = activeTasks.filter(
+      (t) => !t.isCompleted && !t.isOverdue && !t.hasMistake && t.isDueSoon
+    ).length;
+    const healthOnTrackCount =
+      activeTasks.length - healthCompletedCount - healthRiskCount - healthDueSoonCount;
+
     // Sắp xếp việc của từng người: có sai sót/quá hạn lên đầu -> đang làm -> đã hoàn thành
     const sortedTasks = [...activeTasks].sort((a, b) => {
       const rank = (t: TaskItem) => {
@@ -507,6 +518,10 @@ export function buildPersonStats(
       missingDataCount,
       mistakeTaskCount,
       maxElapsedDays,
+      healthCompletedCount,
+      healthOnTrackCount,
+      healthDueSoonCount,
+      healthRiskCount,
       tasks: sortedTasks,
     });
   }
@@ -520,4 +535,68 @@ export function buildPersonStats(
     }
     return a.name.localeCompare(b.name, 'vi');
   });
+}
+
+export function buildSmartBriefing(
+  tasks: TaskItem[],
+  personStats: PersonSummary[]
+): SmartBriefing {
+  const activeTasks = tasks.filter((t) => !t.isCancelled);
+  const openTasks = activeTasks.filter((t) => !t.isCompleted);
+  const overdueTasks = openTasks.filter((t) => t.isOverdue);
+  const dueSoonTasks = openTasks.filter((t) => !t.isOverdue && t.isDueSoon);
+  const leadershipTasks = openTasks.filter((t) => t.canLanhDaoChiDao);
+  const mistakePeopleCount = personStats.filter((p) => p.mistakeTaskCount > 0).length;
+
+  const healthyCount = activeTasks.filter(
+    (t) =>
+      (t.isCompleted && t.deadlineStatus !== 'completed_late' && t.deadlineStatus !== 'missing_data') ||
+      (!t.isCompleted && !t.isOverdue && !t.hasMistake)
+  ).length;
+  const healthScore =
+    activeTasks.length > 0 ? Math.round((healthyCount / activeTasks.length) * 100) : 100;
+
+  let longestOpenTask: TaskItem | null = null;
+  for (const t of openTasks) {
+    if (t.elapsedDays !== null) {
+      if (!longestOpenTask || t.elapsedDays > (longestOpenTask.elapsedDays ?? -1)) {
+        longestOpenTask = t;
+      }
+    }
+  }
+
+  let headline = 'Tiến độ toàn Tổ Thư ký đang ổn định';
+  if (overdueTasks.length > 0 && leadershipTasks.length > 0) {
+    headline = `Cần xử lý ngay ${overdueTasks.length} việc quá hạn và ${leadershipTasks.length} việc chờ lãnh đạo chỉ đạo`;
+  } else if (overdueTasks.length > 0) {
+    headline = `Cảnh báo: Đang có ${overdueTasks.length} công việc quá hạn chưa hoàn thành`;
+  } else if (leadershipTasks.length > 0) {
+    headline = `Có ${leadershipTasks.length} công việc đang chờ ý kiến chỉ đạo của lãnh đạo`;
+  } else if (dueSoonTasks.length > 0) {
+    headline = `Chú ý: ${dueSoonTasks.length} công việc sắp đến hạn trong 7 ngày tới`;
+  }
+
+  const subParts: string[] = [];
+  if (mistakePeopleCount > 0) {
+    subParts.push(`${mistakePeopleCount} nhân sự có việc trễ/vướng mắc/thiếu dữ liệu`);
+  }
+  if (longestOpenTask && longestOpenTask.elapsedDays !== null) {
+    subParts.push(
+      `Việc chạy lâu nhất: ${longestOpenTask.maCV} (${longestOpenTask.nguoiChuTri}, ${longestOpenTask.elapsedDays} ngày)`
+    );
+  }
+  if (subParts.length === 0) {
+    subParts.push(`Tổng ${activeTasks.length} việc hiệu lực, chưa ghi nhận điểm nghẽn nghiêm trọng`);
+  }
+
+  return {
+    healthScore,
+    headline,
+    subline: subParts.join(' · '),
+    overdueCount: overdueTasks.length,
+    dueSoonCount: dueSoonTasks.length,
+    needsLeadershipCount: leadershipTasks.length,
+    mistakePeopleCount,
+    longestOpenTask,
+  };
 }

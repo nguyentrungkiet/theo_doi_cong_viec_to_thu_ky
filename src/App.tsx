@@ -5,23 +5,36 @@ import {
   CalendarRange,
   FlaskConical,
   Info,
+  Kanban,
+  LayoutDashboard,
   Loader2,
   RefreshCw,
+  Table2,
+  Users,
 } from 'lucide-react';
 import { AttentionTable } from './components/AttentionTable';
-import { ChartsGrid } from './components/ChartsGrid';
+import { CommandOverview } from './components/CommandOverview';
+import { DeadlineKanban } from './components/DeadlineKanban';
 import { Header } from './components/Header';
-import { KpiCards, KpiQuickFilterKey } from './components/KpiCards';
-import { StaffStatsSection } from './components/StaffStatsSection';
+import { KpiQuickFilterKey } from './components/KpiCards';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksTable } from './components/TasksTable';
+import { TeamPulseGrid } from './components/TeamPulseGrid';
 import { appConfig } from './config/env';
 import { createDemoDataset } from './data/demoData';
 import { fetchGoogleSheetsData } from './services/sheetsClient';
 import { DashboardDataset, FilterState, TaskItem } from './types/task';
 import { getPresetDateRange, PeriodPreset } from './utils/dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './utils/filters';
-import { buildChartData, buildPersonStats, computeKpiMetrics, getAttentionTasks } from './utils/metrics';
+import {
+  buildChartData,
+  buildPersonStats,
+  buildSmartBriefing,
+  computeKpiMetrics,
+  getAttentionTasks,
+} from './utils/metrics';
+
+type CommandTab = 'overview' | 'team' | 'kanban' | 'table';
 
 function uniqueSorted(values: string[]): string[] {
   return Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
@@ -38,6 +51,7 @@ export function App() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [activeQuickFilter, setActiveQuickFilter] = useState<KpiQuickFilterKey | null>(null);
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('all');
+  const [activeTab, setActiveTab] = useState<CommandTab>('overview');
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -147,21 +161,21 @@ export function App() {
       }
     });
     setPage(1);
-    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
+    setActiveTab('table');
   }, []);
 
   const handleChartStatusSelect = useCallback((status: string) => {
     setActiveQuickFilter(null);
     setFilters((prev) => ({ ...DEFAULT_FILTERS, dateFrom: prev.dateFrom, dateTo: prev.dateTo, dateField: prev.dateField, trangThai: status }));
     setPage(1);
-    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
+    setActiveTab('table');
   }, []);
 
   const handleChartOwnerSelect = useCallback((owner: string) => {
     setActiveQuickFilter(null);
     setFilters((prev) => ({ ...DEFAULT_FILTERS, dateFrom: prev.dateFrom, dateTo: prev.dateTo, dateField: prev.dateField, nguoiChuTri: owner }));
     setPage(1);
-    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
+    setActiveTab('table');
   }, []);
 
   // Lọc theo khoảng thời gian để tính KPI & biểu đồ theo đúng kỳ lọc đang áp dụng
@@ -193,6 +207,11 @@ export function App() {
   const personStats = useMemo(
     () => buildPersonStats(periodFilteredTasks, dataset?.staff ?? []),
     [periodFilteredTasks, dataset?.staff]
+  );
+
+  const smartBriefing = useMemo(
+    () => buildSmartBriefing(periodFilteredTasks, personStats),
+    [periodFilteredTasks, personStats]
   );
 
   const filteredTableTasks = useMemo(
@@ -322,82 +341,159 @@ export function App() {
           </div>
         ) : dataset ? (
           <>
-            {/* Thanh chọn nhanh kỳ báo cáo */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm print:hidden">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                <CalendarRange className="h-4 w-4 text-brand-700" />
-                <span>Kỳ báo cáo:</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+            {/* Thanh điều hướng Trung tâm điều hành & chọn kỳ báo cáo */}
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm lg:flex-row lg:items-center lg:justify-between print:hidden">
+              <nav aria-label="Góc nhìn điều hành" className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
-                    { key: 'all', label: 'Toàn bộ' },
-                    { key: 'week', label: 'Tuần này' },
-                    { key: 'month', label: 'Tháng này' },
-                    { key: 'quarter', label: 'Quý này' },
+                    {
+                      key: 'overview',
+                      label: 'Trung tâm điều hành',
+                      icon: LayoutDashboard,
+                      badge: smartBriefing.overdueCount > 0 ? smartBriefing.overdueCount : null,
+                      badgeClass: 'bg-red-100 text-red-700',
+                    },
+                    {
+                      key: 'team',
+                      label: 'Điều phối nhân sự',
+                      icon: Users,
+                      badge:
+                        smartBriefing.mistakePeopleCount > 0
+                          ? smartBriefing.mistakePeopleCount
+                          : null,
+                      badgeClass: 'bg-rose-100 text-rose-700',
+                    },
+                    {
+                      key: 'kanban',
+                      label: 'Bảng tiến độ',
+                      icon: Kanban,
+                      badge: null,
+                      badgeClass: '',
+                    },
+                    {
+                      key: 'table',
+                      label: 'Tra cứu & Xuất dữ liệu',
+                      icon: Table2,
+                      badge: filteredTableTasks.length,
+                      badgeClass: 'bg-slate-100 text-slate-700',
+                    },
                   ] as const
-                ).map((item) => {
-                  const isActive = periodPreset === item.key && !filters.dateFrom && !filters.dateTo
-                    ? item.key === 'all'
-                    : periodPreset === item.key;
+                ).map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.key;
                   return (
                     <button
-                      key={item.key}
+                      key={tab.key}
                       type="button"
-                      onClick={() => handlePeriodPreset(item.key)}
-                      className={`min-h-[32px] rounded-lg px-3 py-1 text-xs font-medium transition ${
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                         isActive
                           ? 'bg-brand-700 text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      {item.label}
+                      <Icon className="h-4 w-4" />
+                      <span>{tab.label}</span>
+                      {tab.badge !== null && (
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                            isActive ? 'bg-white/20 text-white' : tab.badgeClass
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+              </nav>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 lg:border-t-0 lg:pt-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                  <CalendarRange className="h-4 w-4 text-brand-700" />
+                  <span>Kỳ:</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { key: 'all', label: 'Toàn bộ' },
+                      { key: 'week', label: 'Tuần này' },
+                      { key: 'month', label: 'Tháng này' },
+                      { key: 'quarter', label: 'Quý này' },
+                    ] as const
+                  ).map((item) => {
+                    const isActive =
+                      periodPreset === item.key && !filters.dateFrom && !filters.dateTo
+                        ? item.key === 'all'
+                        : periodPreset === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => handlePeriodPreset(item.key)}
+                        className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                          isActive
+                            ? 'bg-brand-100 font-semibold text-brand-800'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <KpiCards
-              metrics={kpiMetrics}
-              activeQuickFilter={activeQuickFilter}
-              onQuickFilter={handleKpiQuickFilter}
-            />
+            {activeTab === 'overview' && (
+              <CommandOverview
+                metrics={kpiMetrics}
+                briefing={smartBriefing}
+                personStats={personStats}
+                attentionTasks={attentionTasks}
+                chartData={chartData}
+                activeQuickFilter={activeQuickFilter}
+                onQuickFilter={handleKpiQuickFilter}
+                onSelectTask={setSelectedTask}
+                onSelectStatus={handleChartStatusSelect}
+                onSelectOwner={handleChartOwnerSelect}
+                onGoToTeam={() => setActiveTab('team')}
+                onGoToKanban={() => setActiveTab('kanban')}
+              />
+            )}
 
-            <StaffStatsSection
-              personStats={personStats}
-              onSelectTask={setSelectedTask}
-              onFilterByOwner={handleChartOwnerSelect}
-            />
+            {activeTab === 'team' && (
+              <TeamPulseGrid
+                personStats={personStats}
+                onSelectTask={setSelectedTask}
+                onFilterByOwner={handleChartOwnerSelect}
+              />
+            )}
 
-            <ChartsGrid
-              byStatus={chartData.byStatus}
-              byPriority={chartData.byPriority}
-              byType={chartData.byType}
-              byOwner={chartData.byOwner}
-              onTimeVsLate={chartData.onTimeVsLate}
-              monthlyTrend={chartData.monthlyTrend}
-              onSelectStatus={handleChartStatusSelect}
-              onSelectOwner={handleChartOwnerSelect}
-            />
+            {activeTab === 'kanban' && (
+              <DeadlineKanban tasks={periodFilteredTasks} onSelectTask={setSelectedTask} />
+            )}
 
-            <AttentionTable tasks={attentionTasks} onSelectTask={setSelectedTask} />
-
-            <TasksTable
-              tasks={filteredTableTasks}
-              filters={filters}
-              onFilterChange={handleFilterChange}
-              onResetFilters={handleResetFilters}
-              page={page}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
-              options={filterOptions}
-              onSelectTask={setSelectedTask}
-            />
+            {activeTab === 'table' && (
+              <div className="space-y-6">
+                <AttentionTable tasks={attentionTasks} onSelectTask={setSelectedTask} />
+                <TasksTable
+                  tasks={filteredTableTasks}
+                  filters={filters}
+                  onFilterChange={handleFilterChange}
+                  onResetFilters={handleResetFilters}
+                  page={page}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                  options={filterOptions}
+                  onSelectTask={setSelectedTask}
+                />
+              </div>
+            )}
           </>
         ) : null}
       </main>
