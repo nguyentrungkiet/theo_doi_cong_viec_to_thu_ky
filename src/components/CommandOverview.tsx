@@ -51,6 +51,7 @@ interface CommandOverviewProps {
   onSelectOwner: (owner: string) => void;
   onGoToTeam: () => void;
   onGoToKanban: () => void;
+  onOpenAiAssistant: () => void;
 }
 
 export const CommandOverview: React.FC<CommandOverviewProps> = ({
@@ -66,6 +67,7 @@ export const CommandOverview: React.FC<CommandOverviewProps> = ({
   onSelectOwner,
   onGoToTeam,
   onGoToKanban,
+  onOpenAiAssistant,
 }) => {
   const stackedData = personStats
     .filter((p) => p.totalActiveTasks > 0)
@@ -118,6 +120,14 @@ export const CommandOverview: React.FC<CommandOverviewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={onOpenAiAssistant}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-brand-200 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm transition hover:bg-brand-50"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              Hỏi AI / Báo cáo giao ban
+            </button>
             {briefing.longestOpenTask && (
               <button
                 type="button"

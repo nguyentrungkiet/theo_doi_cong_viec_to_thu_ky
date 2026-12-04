@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Filter,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { PersonSummary, TaskItem } from '../types/task';
@@ -13,6 +14,7 @@ interface TeamPulseGridProps {
   personStats: PersonSummary[];
   onSelectTask: (task: TaskItem) => void;
   onFilterByOwner: (owner: string) => void;
+  onOpenReminder: (person: PersonSummary) => void;
 }
 
 type TeamFilter = 'all' | 'mistakes' | 'active';
@@ -67,6 +69,7 @@ export const TeamPulseGrid: React.FC<TeamPulseGridProps> = ({
   personStats,
   onSelectTask,
   onFilterByOwner,
+  onOpenReminder,
 }) => {
   const [filter, setFilter] = useState<TeamFilter>('all');
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
@@ -301,7 +304,7 @@ export const TeamPulseGrid: React.FC<TeamPulseGridProps> = ({
                 </div>
 
                 {/* Card Footer */}
-                <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 text-xs">
                   <span className="text-slate-500">
                     {person.overdueCount > 0
                       ? `${person.overdueCount} quá hạn`
@@ -309,14 +312,26 @@ export const TeamPulseGrid: React.FC<TeamPulseGridProps> = ({
                         ? `${person.hasIssueCount} vướng mắc`
                         : 'Đúng tiến độ'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onFilterByOwner(person.name)}
-                    className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800"
-                  >
-                    <Filter className="h-3 w-3" />
-                    Tra cứu bảng
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    {person.inProgressCount + person.pendingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenReminder(person)}
+                        className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
+                      >
+                        <Sparkles className="h-3 w-3 text-amber-600" />
+                        AI Đôn đốc
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onFilterByOwner(person.name)}
+                      className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800"
+                    >
+                      <Filter className="h-3 w-3" />
+                      Tra cứu
+                    </button>
+                  </div>
                 </div>
               </article>
             );

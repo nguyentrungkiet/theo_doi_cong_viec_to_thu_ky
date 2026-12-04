@@ -12,18 +12,20 @@ import {
   Table2,
   Users,
 } from 'lucide-react';
+import { AiAssistantModal } from './components/AiAssistantModal';
 import { AttentionTable } from './components/AttentionTable';
 import { CommandOverview } from './components/CommandOverview';
 import { DeadlineKanban } from './components/DeadlineKanban';
 import { Header } from './components/Header';
 import { KpiQuickFilterKey } from './components/KpiCards';
+import { ReminderDraftModal } from './components/ReminderDraftModal';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksTable } from './components/TasksTable';
 import { TeamPulseGrid } from './components/TeamPulseGrid';
 import { appConfig } from './config/env';
 import { createDemoDataset } from './data/demoData';
 import { fetchGoogleSheetsData } from './services/sheetsClient';
-import { DashboardDataset, FilterState, TaskItem } from './types/task';
+import { DashboardDataset, FilterState, PersonSummary, TaskItem } from './types/task';
 import { getPresetDateRange, PeriodPreset } from './utils/dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './utils/filters';
 import {
@@ -56,6 +58,8 @@ export function App() {
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [isAiOpen, setIsAiOpen] = useState<boolean>(false);
+  const [reminderPerson, setReminderPerson] = useState<PersonSummary | null>(null);
 
   const loadData = useCallback(async (forceDemo = false) => {
     setIsLoading(true);
@@ -266,6 +270,7 @@ export function App() {
         onToggleAutoRefresh={() => setAutoRefreshEnabled((v) => !v)}
         onRefresh={() => void loadData(false)}
         onSwitchToDemo={() => void loadData(true)}
+        onOpenAiAssistant={() => setIsAiOpen(true)}
       />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
@@ -459,6 +464,7 @@ export function App() {
                 onSelectOwner={handleChartOwnerSelect}
                 onGoToTeam={() => setActiveTab('team')}
                 onGoToKanban={() => setActiveTab('kanban')}
+                onOpenAiAssistant={() => setIsAiOpen(true)}
               />
             )}
 
@@ -467,6 +473,7 @@ export function App() {
                 personStats={personStats}
                 onSelectTask={setSelectedTask}
                 onFilterByOwner={handleChartOwnerSelect}
+                onOpenReminder={setReminderPerson}
               />
             )}
 
@@ -502,6 +509,24 @@ export function App() {
         task={selectedTask}
         updates={dataset?.updates ?? []}
         onClose={() => setSelectedTask(null)}
+      />
+
+      <AiAssistantModal
+        isOpen={isAiOpen}
+        onClose={() => setIsAiOpen(false)}
+        tasks={periodFilteredTasks}
+        personStats={personStats}
+        briefing={smartBriefing}
+      />
+
+      <ReminderDraftModal
+        person={reminderPerson}
+        email={
+          reminderPerson
+            ? dataset?.staff.find((s) => s.HoTen === reminderPerson.name)?.Email
+            : undefined
+        }
+        onClose={() => setReminderPerson(null)}
       />
 
       {showBackToTop && (

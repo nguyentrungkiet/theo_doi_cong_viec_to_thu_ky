@@ -7,6 +7,7 @@ import {
   FlaskConical,
   Printer,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { formatDateTimeVi } from '../utils/dateUtils';
 import { getSpreadsheetUrl } from '../config/env';
@@ -21,6 +22,7 @@ interface HeaderProps {
   onToggleAutoRefresh: () => void;
   onRefresh: () => void;
   onSwitchToDemo?: () => void;
+  onOpenAiAssistant?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -33,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleAutoRefresh,
   onRefresh,
   onSwitchToDemo,
+  onOpenAiAssistant,
 }) => {
   const showTestBadge = source === 'demo' || hasMockData;
 
@@ -88,6 +91,17 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+            {onOpenAiAssistant && (
+              <button
+                type="button"
+                onClick={onOpenAiAssistant}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/40 transition hover:bg-white/25 hover:text-white"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                Trợ lý AI
+              </button>
+            )}
+
             {source === 'google_sheets' && onSwitchToDemo && (
               <button
                 type="button"
