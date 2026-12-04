@@ -5,6 +5,7 @@ import {
   Clock,
   ExternalLink,
   FlaskConical,
+  Printer,
   RefreshCw,
 } from 'lucide-react';
 import { formatDateTimeVi } from '../utils/dateUtils';
@@ -86,23 +87,32 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
             {source === 'google_sheets' && onSwitchToDemo && (
               <button
                 type="button"
                 onClick={onSwitchToDemo}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
                 Xem chế độ Demo
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              In báo cáo
+            </button>
+
             <a
               href={getSpreadsheetUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-medium text-white transition hover:bg-white/20"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               Mở Google Sheets
@@ -112,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onRefresh}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               {isLoading ? 'Đang đồng bộ...' : 'Làm mới dữ liệu'}

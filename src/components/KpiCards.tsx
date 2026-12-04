@@ -19,10 +19,15 @@ export type KpiQuickFilterKey =
 
 interface KpiCardsProps {
   metrics: KpiMetrics;
+  activeQuickFilter?: KpiQuickFilterKey | null;
   onQuickFilter?: (key: KpiQuickFilterKey) => void;
 }
 
-export const KpiCards: React.FC<KpiCardsProps> = ({ metrics, onQuickFilter }) => {
+export const KpiCards: React.FC<KpiCardsProps> = ({
+  metrics,
+  activeQuickFilter,
+  onQuickFilter,
+}) => {
   const cards: Array<{
     key: KpiQuickFilterKey;
     title: string;
@@ -103,13 +108,18 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics, onQuickFilter }) =>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {cards.map((card) => {
           const Icon = card.icon;
+          const isActive = activeQuickFilter === card.key && card.key !== 'all';
           return (
             <button
               key={card.title}
               type="button"
               onClick={() => onQuickFilter?.(card.key)}
               title="Nhấn để lọc nhanh danh sách bên dưới"
-              className={`group rounded-xl border border-slate-200 border-l-4 ${card.accent} bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-500`}
+              className={`group rounded-xl border border-l-4 ${card.accent} p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                isActive
+                  ? 'border-brand-500 bg-brand-50/40 ring-2 ring-brand-500/30'
+                  : 'border-slate-200 bg-white'
+              }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 group-hover:text-brand-700">

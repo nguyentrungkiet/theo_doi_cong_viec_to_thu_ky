@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, FlaskConical, Info, Loader2, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowUp,
+  CalendarRange,
+  FlaskConical,
+  Info,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
 import { AttentionTable } from './components/AttentionTable';
 import { ChartsGrid } from './components/ChartsGrid';
 import { Header } from './components/Header';
@@ -10,6 +18,7 @@ import { appConfig } from './config/env';
 import { createDemoDataset } from './data/demoData';
 import { fetchGoogleSheetsData } from './services/sheetsClient';
 import { DashboardDataset, FilterState, TaskItem } from './types/task';
+import { getPresetDateRange, PeriodPreset } from './utils/dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './utils/filters';
 import { buildChartData, computeKpiMetrics, getAttentionTasks } from './utils/metrics';
 
@@ -26,6 +35,9 @@ export function App() {
   );
 
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [activeQuickFilter, setActiveQuickFilter] = useState<KpiQuickFilterKey | null>(null);
+  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('all');
+  const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
@@ -76,20 +88,40 @@ export function App() {
     return () => window.clearInterval(intervalId);
   }, [autoRefreshEnabled, dataset?.source, loadData]);
 
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 360);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const handleFilterChange = useCallback(
     <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
       setFilters((prev) => ({ ...prev, [key]: value }));
+      setActiveQuickFilter(null);
+      if (key === 'dateFrom' || key === 'dateTo') {
+        setPeriodPreset('all');
+      }
       setPage(1);
     },
     []
   );
 
+  const handlePeriodPreset = useCallback((preset: PeriodPreset) => {
+    const { dateFrom, dateTo } = getPresetDateRange(preset);
+    setPeriodPreset(preset);
+    setFilters((prev) => ({ ...prev, dateFrom, dateTo }));
+    setPage(1);
+  }, []);
+
   const handleResetFilters = useCallback(() => {
     setFilters(DEFAULT_FILTERS);
+    setActiveQuickFilter(null);
+    setPeriodPreset('all');
     setPage(1);
   }, []);
 
   const handleKpiQuickFilter = useCallback((key: KpiQuickFilterKey) => {
+    setActiveQuickFilter(key === 'all' ? null : key);
     setFilters((prev) => {
       const base: FilterState = {
         ...DEFAULT_FILTERS,
@@ -113,6 +145,20 @@ export function App() {
           return base;
       }
     });
+    setPage(1);
+    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  const handleChartStatusSelect = useCallback((status: string) => {
+    setActiveQuickFilter(null);
+    setFilters((prev) => ({ ...DEFAULT_FILTERS, dateFrom: prev.dateFrom, dateTo: prev.dateTo, dateField: prev.dateField, trangThai: status }));
+    setPage(1);
+    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  const handleChartOwnerSelect = useCallback((owner: string) => {
+    setActiveQuickFilter(null);
+    setFilters((prev) => ({ ...DEFAULT_FILTERS, dateFrom: prev.dateFrom, dateTo: prev.dateTo, dateField: prev.dateField, nguoiChuTri: owner }));
     setPage(1);
     document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
@@ -270,7 +316,47 @@ export function App() {
           </div>
         ) : dataset ? (
           <>
-            <KpiCards metrics={kpiMetrics} onQuickFilter={handleKpiQuickFilter} />
+            {/* Thanh chọn nhanh kỳ báo cáo */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm print:hidden">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <CalendarRange className="h-4 w-4 text-brand-700" />
+                <span>Kỳ báo cáo:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: 'all', label: 'Toàn bộ' },
+                    { key: 'week', label: 'Tuần này' },
+                    { key: 'month', label: 'Tháng này' },
+                    { key: 'quarter', label: 'Quý này' },
+                  ] as const
+                ).map((item) => {
+                  const isActive = periodPreset === item.key && !filters.dateFrom && !filters.dateTo
+                    ? item.key === 'all'
+                    : periodPreset === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handlePeriodPreset(item.key)}
+                      className={`min-h-[32px] rounded-lg px-3 py-1 text-xs font-medium transition ${
+                        isActive
+                          ? 'bg-brand-700 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <KpiCards
+              metrics={kpiMetrics}
+              activeQuickFilter={activeQuickFilter}
+              onQuickFilter={handleKpiQuickFilter}
+            />
 
             <ChartsGrid
               byStatus={chartData.byStatus}
@@ -279,6 +365,8 @@ export function App() {
               byOwner={chartData.byOwner}
               onTimeVsLate={chartData.onTimeVsLate}
               monthlyTrend={chartData.monthlyTrend}
+              onSelectStatus={handleChartStatusSelect}
+              onSelectOwner={handleChartOwnerSelect}
             />
 
             <AttentionTable tasks={attentionTasks} onSelectTask={setSelectedTask} />
@@ -307,6 +395,17 @@ export function App() {
         updates={dataset?.updates ?? []}
         onClose={() => setSelectedTask(null)}
       />
+
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Về đầu trang"
+          className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-brand-800 text-white shadow-lg transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 print:hidden"
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      )}
     </div>
   );
 }

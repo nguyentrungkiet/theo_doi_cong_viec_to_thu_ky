@@ -90,3 +90,42 @@ export function formatDateTimeVi(isoTimestamp: string): string {
   const ss = String(dt.getSeconds()).padStart(2, '0');
   return `${hh}:${mm}:${ss} ${d}/${m}/${y}`;
 }
+
+export type PeriodPreset = 'all' | 'week' | 'month' | 'quarter';
+
+/**
+ * Tính khoảng ngày (YYYY-MM-DD) cho các nút lọc nhanh: Tuần này, Tháng này, Quý này.
+ */
+export function getPresetDateRange(
+  preset: PeriodPreset,
+  now: Date = new Date()
+): { dateFrom: string; dateTo: string } {
+  if (preset === 'all') {
+    return { dateFrom: '', dateTo: '' };
+  }
+
+  const y = now.getFullYear();
+  const m = now.getMonth(); // 0-11
+
+  if (preset === 'week') {
+    // Thứ 2 đầu tuần đến Chủ nhật cuối tuần
+    const day = now.getDay(); // 0 = CN, 1 = T2 ...
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(y, m, now.getDate() + diffToMonday);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    return { dateFrom: getTodayIso(monday), dateTo: getTodayIso(sunday) };
+  }
+
+  if (preset === 'month') {
+    const start = new Date(y, m, 1);
+    const end = new Date(y, m + 1, 0);
+    return { dateFrom: getTodayIso(start), dateTo: getTodayIso(end) };
+  }
+
+  // quarter
+  const qStartMonth = Math.floor(m / 3) * 3;
+  const start = new Date(y, qStartMonth, 1);
+  const end = new Date(y, qStartMonth + 3, 0);
+  return { dateFrom: getTodayIso(start), dateTo: getTodayIso(end) };
+}
+

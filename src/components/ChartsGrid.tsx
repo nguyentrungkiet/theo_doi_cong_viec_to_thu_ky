@@ -23,6 +23,8 @@ interface ChartsGridProps {
   byOwner: ChartBucket[];
   onTimeVsLate: ChartBucket[];
   monthlyTrend: MonthlyTrendBucket[];
+  onSelectStatus?: (status: string) => void;
+  onSelectOwner?: (owner: string) => void;
 }
 
 const DEFAULT_PALETTE = [
@@ -63,6 +65,8 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
   byOwner,
   onTimeVsLate,
   monthlyTrend,
+  onSelectStatus,
+  onSelectOwner,
 }) => {
   const hasOnTimeData = onTimeVsLate.some((d) => d.value > 0);
 
@@ -75,7 +79,10 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {/* 1. Số lượng công việc theo trạng thái */}
-        <ChartCard title="Công việc theo trạng thái" subtitle="Bao gồm toàn bộ trạng thái">
+        <ChartCard
+          title="Công việc theo trạng thái"
+          subtitle="Nhấn vào cột để lọc danh sách bên dưới"
+        >
           {byStatus.length === 0 ? (
             <EmptyChart />
           ) : (
@@ -94,7 +101,16 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
                   tick={{ fontSize: 11, fill: '#334155' }}
                 />
                 <Tooltip formatter={(val: number) => [`${val} việc`, 'Số lượng']} />
-                <Bar dataKey="value" radius={[0, 6, 6, 0]}>
+                <Bar
+                  dataKey="value"
+                  radius={[0, 6, 6, 0]}
+                  cursor={onSelectStatus ? 'pointer' : undefined}
+                  onClick={(data) => {
+                    if (data?.name && onSelectStatus) {
+                      onSelectStatus(String(data.name));
+                    }
+                  }}
+                >
                   {byStatus.map((entry, idx) => (
                     <Cell
                       key={entry.name}
@@ -167,7 +183,10 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
         </ChartCard>
 
         {/* 4. Khối lượng công việc theo người chủ trì */}
-        <ChartCard title="Khối lượng theo người chủ trì" subtitle="Phân bổ Tổ Thư ký (không tính Hủy)">
+        <ChartCard
+          title="Khối lượng theo người chủ trì"
+          subtitle="Nhấn vào cột để lọc theo nhân sự"
+        >
           {byOwner.length === 0 ? (
             <EmptyChart />
           ) : (
@@ -177,7 +196,17 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#334155' }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
                 <Tooltip formatter={(val: number) => [`${val} việc`, 'Đang phụ trách']} />
-                <Bar dataKey="value" fill="#0284c7" radius={[6, 6, 0, 0]} />
+                <Bar
+                  dataKey="value"
+                  fill="#0284c7"
+                  radius={[6, 6, 0, 0]}
+                  cursor={onSelectOwner ? 'pointer' : undefined}
+                  onClick={(data) => {
+                    if (data?.name && onSelectOwner) {
+                      onSelectOwner(String(data.name));
+                    }
+                  }}
+                />
               </BarChart>
             </ResponsiveContainer>
           )}

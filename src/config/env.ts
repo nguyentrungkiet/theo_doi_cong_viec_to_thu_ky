@@ -6,8 +6,14 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
   return Number.isFinite(num) && num >= 0 ? Math.floor(num) : fallback;
 }
 
+const useApiProxy =
+  ((import.meta.env.VITE_USE_API_PROXY as string | undefined) ?? 'false').toLowerCase() === 'true';
+
+const directSheetsUrl = (import.meta.env.VITE_SHEETS_API_URL as string | undefined)?.trim() || '';
+
 export const appConfig = {
-  sheetsApiUrl: (import.meta.env.VITE_SHEETS_API_URL as string | undefined)?.trim() || '',
+  sheetsApiUrl: useApiProxy ? '/api/sheets' : directSheetsUrl,
+  useApiProxy,
   autoRefreshSeconds: parsePositiveInt(
     import.meta.env.VITE_AUTO_REFRESH_SECONDS as string | undefined,
     300

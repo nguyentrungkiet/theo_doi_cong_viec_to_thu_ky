@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateVi, parseDateToIso } from './dateUtils';
+import { formatDateVi, getPresetDateRange, parseDateToIso } from './dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './filters';
 import { computeKpiMetrics, normalizeCongViecRow } from './metrics';
 import { RawCongViecRow } from '../types/task';
@@ -39,6 +39,20 @@ describe('dateUtils', () => {
     expect(parseDateToIso('')).toBeNull();
     expect(formatDateVi('2026-12-04')).toBe('04/12/2026');
     expect(formatDateVi(null)).toBe('Thiếu dữ liệu');
+
+    const refDate = new Date(2026, 11, 4); // 2026-12-04 (Friday)
+    expect(getPresetDateRange('week', refDate)).toEqual({
+      dateFrom: '2026-11-30',
+      dateTo: '2026-12-06',
+    });
+    expect(getPresetDateRange('month', refDate)).toEqual({
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-31',
+    });
+    expect(getPresetDateRange('quarter', refDate)).toEqual({
+      dateFrom: '2026-10-01',
+      dateTo: '2026-12-31',
+    });
   });
 });
 

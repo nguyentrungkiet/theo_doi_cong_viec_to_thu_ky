@@ -17,8 +17,19 @@ var ALLOWED_SHEETS = {
   DANH_MUC: 'DANH_MUC',
 };
 
-function doGet() {
+function doGet(e) {
   try {
+    // Kiểm tra token tùy chọn nếu có cấu hình Script Property 'API_TOKEN'
+    var expectedToken = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+    if (expectedToken) {
+      var providedToken = e && e.parameter && e.parameter.token ? String(e.parameter.token) : '';
+      if (providedToken !== expectedToken) {
+        return ContentService.createTextOutput(
+          JSON.stringify({ error: 'Không có quyền truy cập (token không hợp lệ).' })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
+    }
+
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Ho_Chi_Minh';
 
