@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, FlaskConical, Info, Loader2, RefreshCw } from 'lucide-react';
+import { AttentionTable } from './components/AttentionTable';
+import { ChartsGrid } from './components/ChartsGrid';
+import { Header } from './components/Header';
+import { KpiCards } from './components/KpiCards';
+import { TaskDetailDrawer } from './components/TaskDetailDrawer';
+import { TasksTable } from './components/TasksTable';
+import { appConfig } from './config/env';
+import { createDemoDataset } from './data/demoData';
+import { fetchGoogleSheetsData } from './services/sheetsClient';
+import { DashboardDataset, FilterState, TaskItem } from './types/task';
+import { DEFAULT_FILTERS, filterAndSortTasks } from './utils/filters';
+import { buildChartData, computeKpiMetrics, getAttentionTasks } from './utils/metrics';
+
+function uniqueSorted(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
+}
+
+export function App() {
+  const [dataset, setDataset] = useState<DashboardDataset | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState<boolean>(
+    appConfig.autoRefreshSeconds > 0
+  );
+
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+
+  const loadData = useCallback(async (forceDemo = false) => {
+    setIsLoading(true);
+    setErrorMsg(null);
+
+    if (forceDemo || !appConfig.sheetsApiUrl) {
+      setDataset(createDemoDataset());
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const liveData = await fetchGoogleSheetsData(appConfig.sheetsApiUrl);
+      setDataset(liveData);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Đã xảy ra lỗi không xác định khi tải dữ liệu Google Sheets.';
+      setErrorMsg(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData(false);
+  }, [loadData]);
+
+  // Tự động làm mới định kỳ khi đang kết nối Google Sheets thật
+  useEffect(() => {
+    if (
+      !autoRefreshEnabled ||
+      appConfig.autoRefreshSeconds <= 0 ||
+      !appConfig.sheetsApiUrl ||
+      dataset?.source !== 'google_sheets'
+    ) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void loadData(false);
+    }, appConfig.autoRefreshSeconds * 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [autoRefreshEnabled, dataset?.source, loadData]);
+
+  const handleFilterChange = useCallback(
+    <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
+      setFilters((prev) => ({ ...prev, [key]: value }));
+      setPage(1);
+    },
+    []
+  );
+
+  const handleResetFilters = useCallback(() => {
+    setFilters(DEFAULT_FILTERS);
+    setPage(1);
+  }, []);
+
+  // Lọc theo khoảng thời gian để tính KPI & biểu đồ theo đúng kỳ lọc đang áp dụng
+  const periodFilteredTasks = useMemo(() => {
+    if (!dataset) return [];
+    if (!filters.dateFrom && !filters.dateTo) return dataset.tasks;
+    return dataset.tasks.filter((task) => {
+      const target =
+        filters.dateField === 'ngayTiepNhan' ? task.ngayTiepNhan : task.hanHoanThanh;
+      if (!target) return false;
+      if (filters.dateFrom && target < filters.dateFrom) return false;
+      if (filters.dateTo && target > filters.dateTo) return false;
+      return true;
+    });
+  }, [dataset, filters.dateField, filters.dateFrom, filters.dateTo]);
+
+  const kpiMetrics = useMemo(
+    () => computeKpiMetrics(periodFilteredTasks, filters),
+    [periodFilteredTasks, filters]
+  );
+
+  const chartData = useMemo(() => buildChartData(periodFilteredTasks), [periodFilteredTasks]);
+
+  const attentionTasks = useMemo(
+    () => getAttentionTasks(periodFilteredTasks),
+    [periodFilteredTasks]
+  );
+
+  const filteredTableTasks = useMemo(
+    () => (dataset ? filterAndSortTasks(dataset.tasks, filters) : []),
+    [dataset, filters]
+  );
+
+  const filterOptions = useMemo(() => {
+    if (!dataset) {
+      return { trangThai: [], nguoiChuTri: [], loaiCongViec: [], mucUuTien: [] };
+    }
+    return {
+      trangThai: uniqueSorted([
+        ...dataset.categories.trangThai,
+        ...dataset.tasks.map((t) => t.trangThai),
+      ]),
+      nguoiChuTri: uniqueSorted([
+        ...dataset.staff.map((s) => s.HoTen),
+        ...dataset.tasks.map((t) => t.nguoiChuTri),
+      ]),
+      loaiCongViec: uniqueSorted([
+        ...dataset.categories.loaiCongViec,
+        ...dataset.tasks.map((t) => t.loaiCongViec),
+      ]),
+      mucUuTien: uniqueSorted([
+        ...dataset.categories.mucUuTien,
+        ...dataset.tasks.map((t) => t.mucUuTien),
+      ]),
+    };
+  }, [dataset]);
+
+  if (isLoading && !dataset) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+        <Loader2 className="h-10 w-10 animate-spin text-brand-700" />
+        <p className="mt-3 text-sm font-semibold text-slate-700">
+          Đang tải dữ liệu công việc Tổ Thư ký...
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-12">
+      <Header
+        source={dataset?.source ?? 'demo'}
+        hasMockData={dataset?.hasMockData ?? true}
+        syncedAt={dataset?.syncedAt ?? new Date().toISOString()}
+        isLoading={isLoading}
+        autoRefreshEnabled={autoRefreshEnabled}
+        autoRefreshSeconds={appConfig.autoRefreshSeconds}
+        onToggleAutoRefresh={() => setAutoRefreshEnabled((v) => !v)}
+        onRefresh={() => void loadData(false)}
+        onSwitchToDemo={() => void loadData(true)}
+      />
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
+        {/* Thông báo lỗi kết nối Google Sheets (không tự giả kết quả kết nối) */}
+        {errorMsg && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+              <div>
+                <p className="font-semibold">Không thể tải dữ liệu từ Google Sheets</p>
+                <p className="mt-0.5 text-xs text-red-700">{errorMsg}</p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void loadData(false)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Thử lại
+              </button>
+              {appConfig.enableDemoFallback && dataset?.source !== 'demo' && (
+                <button
+                  type="button"
+                  onClick={() => void loadData(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100"
+                >
+                  <FlaskConical className="h-3.5 w-3.5" />
+                  Mở chế độ Demo
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Nhãn Dữ liệu thử nghiệm / Chế độ Demo */}
+        {dataset && (dataset.source === 'demo' || dataset.hasMockData) && (
+          <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 sm:items-center">
+              <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 sm:mt-0" />
+              <span>
+                <strong>Dữ liệu thử nghiệm:</strong>{' '}
+                {dataset.source === 'demo'
+                  ? 'Website đang chạy ở Chế độ Demo với dữ liệu mẫu [GIẢ LẬP] (chưa cấu hình VITE_SHEETS_API_URL).'
+                  : 'Bảng tính Google Sheets hiện đang chứa các bản ghi có nhãn [GIẢ LẬP], không phải dữ liệu vận hành chính thức.'}
+              </span>
+            </div>
+            {appConfig.sheetsApiUrl && dataset.source === 'demo' && (
+              <button
+                type="button"
+                onClick={() => void loadData(false)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-200/80 px-2.5 py-1 font-semibold text-amber-950 hover:bg-amber-300"
+              >
+                <Info className="h-3.5 w-3.5" />
+                Kết nối dữ liệu thật
+              </button>
+            )}
+          </div>
+        )}
+
+        {dataset && dataset.tasks.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+            <p className="text-base font-semibold text-slate-700">
+              Bảng tính chưa có dữ liệu công việc nào
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Hãy kiểm tra sheet CONG_VIEC hoặc DATA_DASHBOARD trong Google Sheets rồi nhấn “Làm mới dữ liệu”.
+            </p>
+          </div>
+        ) : dataset ? (
+          <>
+            <KpiCards metrics={kpiMetrics} />
+
+            <ChartsGrid
+              byStatus={chartData.byStatus}
+              byPriority={chartData.byPriority}
+              byType={chartData.byType}
+              byOwner={chartData.byOwner}
+              onTimeVsLate={chartData.onTimeVsLate}
+              monthlyTrend={chartData.monthlyTrend}
+            />
+
+            <AttentionTable tasks={attentionTasks} onSelectTask={setSelectedTask} />
+
+            <TasksTable
+              tasks={filteredTableTasks}
+              filters={filters}
+              onFilterChange={handleFilterChange}
+              onResetFilters={handleResetFilters}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              options={filterOptions}
+              onSelectTask={setSelectedTask}
+            />
+          </>
+        ) : null}
+      </main>
+
+      <TaskDetailDrawer
+        task={selectedTask}
+        updates={dataset?.updates ?? []}
+        onClose={() => setSelectedTask(null)}
+      />
+    </div>
+  );
+}
+
+export default App;
