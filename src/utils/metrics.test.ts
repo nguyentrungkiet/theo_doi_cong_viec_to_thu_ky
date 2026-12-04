@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateVi, getPresetDateRange, parseDateToIso } from './dateUtils';
+import { diffDaysIso, formatDateVi, getPresetDateRange, parseDateToIso } from './dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './filters';
-import { computeKpiMetrics, normalizeCongViecRow } from './metrics';
+import { buildPersonStats, computeKpiMetrics, normalizeCongViecRow } from './metrics';
 import { RawCongViecRow } from '../types/task';
 
 function makeRawTask(overrides: Partial<RawCongViecRow> = {}): RawCongViecRow {
@@ -169,5 +169,86 @@ describe('metrics calculation rules', () => {
 
     const searched = filterAndSortTasks(tasks, { ...DEFAULT_FILTERS, search: 'tài chính' });
     expect(searched.map((t) => t.maCV)).toEqual(['CV-02']);
+  });
+
+  it('computes elapsed days, mistake flags, and per-person statistics accurately', () => {
+    expect(diffDaysIso('2026-11-20', '2026-12-04')).toBe(14);
+    expect(diffDaysIso('2026-12-04', '2026-12-02')).toBe(-2);
+    expect(diffDaysIso(null, '2026-12-04')).toBeNull();
+
+    const tasks = [
+      normalizeCongViecRow(
+        makeRawTask({
+          MaCV: 'CV-101',
+          NguoiChuTri: 'Hương',
+          NgayBatDau: '2026-11-20',
+          HanHoanThanh: '2026-12-02',
+          TrangThai: 'Đang thực hiện',
+          'TienDo_%': 70,
+          VuongMac: 'Thiếu số liệu',
+        }),
+        today
+      ),
+      normalizeCongViecRow(
+        makeRawTask({
+          MaCV: 'CV-102',
+          NguoiChuTri: 'Tiến',
+          NgayBatDau: '2026-11-24',
+          HanHoanThanh: '2026-12-10',
+          NgayHoanThanh: '2026-12-03',
+          TrangThai: 'Hoàn thành',
+          'TienDo_%': 100,
+        }),
+        today
+      ),
+      normalizeCongViecRow(
+        makeRawTask({
+          MaCV: 'CV-103',
+          NguoiChuTri: 'Hương',
+          NgayBatDau: '2026-11-01',
+          HanHoanThanh: '2026-12-01',
+          TrangThai: 'Hủy',
+        }),
+        today
+      ),
+    ];
+
+    expect(tasks[0].elapsedDays).toBe(14);
+    expect(tasks[0].daysUntilDeadline).toBe(-2);
+    expect(tasks[0].hasMistake).toBe(true);
+    expect(tasks[0].errorReasons).toEqual(['Quá hạn 2 ngày', 'Có vướng mắc']);
+
+    expect(tasks[1].elapsedDays).toBe(9); // 2026-11-24 to 2026-12-03
+    expect(tasks[1].hasMistake).toBe(false);
+
+    const personStats = buildPersonStats(tasks, [
+      { HoTen: 'Hương', VaiTro: 'Thư ký tổng hợp' },
+      { HoTen: 'Tiến', VaiTro: 'Thư ký chuyên môn' },
+      { HoTen: 'Tới', VaiTro: 'Thư ký hành chính' },
+    ]);
+
+    expect(personStats.map((p) => p.name)).toEqual(['Hương', 'Tiến', 'Tới']);
+    expect(personStats[0]).toMatchObject({
+      name: 'Hương',
+      totalActiveTasks: 1,
+      cancelledCount: 1,
+      overdueCount: 1,
+      hasIssueCount: 1,
+      mistakeTaskCount: 1,
+      maxElapsedDays: 14,
+      avgProgress: 70,
+    });
+    expect(personStats[1]).toMatchObject({
+      name: 'Tiến',
+      totalActiveTasks: 1,
+      completedCount: 1,
+      mistakeTaskCount: 0,
+      avgProgress: 100,
+    });
+    expect(personStats[2]).toMatchObject({
+      name: 'Tới',
+      totalActiveTasks: 0,
+      mistakeTaskCount: 0,
+    });
   });
 });

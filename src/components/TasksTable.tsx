@@ -393,6 +393,11 @@ export const TasksTable: React.FC<TasksTableProps> = ({
                     <Calendar className="h-3.5 w-3.5 text-slate-400" />
                     Hạn: <strong className="text-slate-800">{formatDateVi(task.hanHoanThanh)}</strong>
                   </span>
+                  {task.elapsedDays !== null && (
+                    <span className="text-slate-500 tabular-nums">
+                      ({task.isCompleted ? `Xong sau ${task.elapsedDays} ngày` : `Đã chạy ${task.elapsedDays} ngày`})
+                    </span>
+                  )}
                   <DeadlineBadge status={task.deadlineStatus} label={task.deadlineStatusLabel} />
                 </div>
 
@@ -445,7 +450,14 @@ export const TasksTable: React.FC<TasksTableProps> = ({
                       {task.nguoiChuTri}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-xs tabular-nums text-slate-600">
-                      {formatDateVi(task.ngayTiepNhan)}
+                      <div>{formatDateVi(task.ngayTiepNhan)}</div>
+                      {task.elapsedDays !== null && (
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          {task.isCompleted
+                            ? `Xong sau ${task.elapsedDays} ngày`
+                            : `Đã chạy ${task.elapsedDays} ngày`}
+                        </div>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
                       <div className="text-xs font-medium tabular-nums text-slate-700">

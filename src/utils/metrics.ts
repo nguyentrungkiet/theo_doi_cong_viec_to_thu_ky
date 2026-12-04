@@ -4,12 +4,14 @@ import {
   FilterState,
   KpiMetrics,
   MonthlyTrendBucket,
+  NhanSuItem,
+  PersonSummary,
   RawCapNhatRow,
   RawCongViecRow,
   TaskItem,
   TaskUpdateLog,
 } from '../types/task';
-import { addDaysIso, formatDateVi, getTodayIso, parseDateToIso } from './dateUtils';
+import { addDaysIso, diffDaysIso, formatDateVi, getTodayIso, parseDateToIso } from './dateUtils';
 
 export function normalizeString(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -140,6 +142,44 @@ export function normalizeCongViecRow(raw: RawCongViecRow, todayIso = getTodayIso
     ghiChu.includes('[GIẢ LẬP]') ||
     maCV.includes('[GIẢ LẬP]');
 
+  const startRef = ngayBatDau ?? ngayTiepNhan;
+  const elapsedDaysSource: 'start' | 'received' | null = ngayBatDau
+    ? 'start'
+    : ngayTiepNhan
+      ? 'received'
+      : null;
+  const endRef = isCompleted && ngayHoanThanh ? ngayHoanThanh : todayIso;
+  const rawElapsed = startRef ? diffDaysIso(startRef, endRef) : null;
+  const elapsedDays = rawElapsed !== null ? Math.max(0, rawElapsed) : null;
+
+  let daysUntilDeadline: number | null = null;
+  if (!isCancelled && hanHoanThanh) {
+    if (isCompleted) {
+      daysUntilDeadline = ngayHoanThanh ? diffDaysIso(ngayHoanThanh, hanHoanThanh) : null;
+    } else {
+      daysUntilDeadline = diffDaysIso(todayIso, hanHoanThanh);
+    }
+  }
+
+  const rawSinceUpdate = ngayCapNhatGanNhat ? diffDaysIso(ngayCapNhatGanNhat, todayIso) : null;
+  const daysSinceLastUpdate = rawSinceUpdate !== null ? Math.max(0, rawSinceUpdate) : null;
+
+  const errorReasons: string[] = [];
+  if (!isCancelled) {
+    if (deadline.isOverdue && daysUntilDeadline !== null) {
+      errorReasons.push(`Quá hạn ${Math.abs(daysUntilDeadline)} ngày`);
+    } else if (deadline.status === 'completed_late' && daysUntilDeadline !== null) {
+      errorReasons.push(`Hoàn thành trễ ${Math.abs(daysUntilDeadline)} ngày`);
+    }
+    if (deadline.status === 'missing_data') {
+      errorReasons.push('Thiếu dữ liệu hạn/ngày');
+    }
+    if (hasIssue) {
+      errorReasons.push('Có vướng mắc');
+    }
+  }
+  const hasMistake = !isCancelled && errorReasons.length > 0;
+
   return {
     maCV,
     tenCongViec,
@@ -174,6 +214,12 @@ export function normalizeCongViecRow(raw: RawCongViecRow, todayIso = getTodayIso
     deadlineStatusLabel: deadline.label,
     sheetTinhTrangHan: normalizeString(raw.TinhTrangHan) || undefined,
     isMockLabeled,
+    elapsedDays,
+    elapsedDaysSource,
+    daysUntilDeadline,
+    daysSinceLastUpdate,
+    errorReasons,
+    hasMistake,
   };
 }
 
@@ -373,4 +419,105 @@ export function getAttentionTasks(tasks: TaskItem[]): TaskItem[] {
       if (!b.hanHoanThanh) return -1;
       return a.hanHoanThanh.localeCompare(b.hanHoanThanh);
     });
+}
+
+export function buildPersonStats(
+  tasks: TaskItem[],
+  staff: NhanSuItem[] = []
+): PersonSummary[] {
+  const roleMap = new Map<string, string | undefined>();
+  const personMap = new Map<string, TaskItem[]>();
+
+  for (const s of staff) {
+    const name = normalizeString(s.HoTen);
+    if (!name) continue;
+    roleMap.set(name, normalizeString(s.VaiTro) || undefined);
+    if (!personMap.has(name)) {
+      personMap.set(name, []);
+    }
+  }
+
+  for (const task of tasks) {
+    const owner = task.nguoiChuTri || 'Chưa phân công';
+    const list = personMap.get(owner) ?? [];
+    list.push(task);
+    personMap.set(owner, list);
+  }
+
+  const summaries: PersonSummary[] = [];
+
+  for (const [name, personTasks] of personMap.entries()) {
+    const activeTasks = personTasks.filter((t) => !t.isCancelled);
+    const cancelledCount = personTasks.length - activeTasks.length;
+    const completedCount = activeTasks.filter((t) => t.isCompleted).length;
+    const inProgressCount = activeTasks.filter((t) => t.isInProgress).length;
+    const pendingCount = activeTasks.length - completedCount - inProgressCount;
+
+    const avgProgress =
+      activeTasks.length > 0
+        ? Math.round(activeTasks.reduce((sum, t) => sum + t.tienDo, 0) / activeTasks.length)
+        : 0;
+
+    const overdueCount = activeTasks.filter((t) => t.isOverdue).length;
+    const completedLateCount = activeTasks.filter(
+      (t) => t.deadlineStatus === 'completed_late'
+    ).length;
+    const hasIssueCount = activeTasks.filter((t) => t.hasIssue).length;
+    const missingDataCount = activeTasks.filter(
+      (t) => t.deadlineStatus === 'missing_data'
+    ).length;
+    const mistakeTaskCount = activeTasks.filter((t) => t.hasMistake).length;
+
+    const openElapsed = activeTasks
+      .filter((t) => !t.isCompleted && t.elapsedDays !== null)
+      .map((t) => t.elapsedDays as number);
+    const allElapsed = activeTasks
+      .filter((t) => t.elapsedDays !== null)
+      .map((t) => t.elapsedDays as number);
+    const elapsedPool = openElapsed.length > 0 ? openElapsed : allElapsed;
+    const maxElapsedDays = elapsedPool.length > 0 ? Math.max(...elapsedPool) : null;
+
+    // Sắp xếp việc của từng người: có sai sót/quá hạn lên đầu -> đang làm -> đã hoàn thành
+    const sortedTasks = [...activeTasks].sort((a, b) => {
+      const rank = (t: TaskItem) => {
+        if (t.isOverdue) return 0;
+        if (t.hasMistake) return 1;
+        if (!t.isCompleted) return 2;
+        return 3;
+      };
+      const rankDiff = rank(a) - rank(b);
+      if (rankDiff !== 0) return rankDiff;
+      const ea = a.elapsedDays ?? -1;
+      const eb = b.elapsedDays ?? -1;
+      return eb - ea;
+    });
+
+    summaries.push({
+      name,
+      vaiTro: roleMap.get(name),
+      totalActiveTasks: activeTasks.length,
+      inProgressCount,
+      pendingCount,
+      completedCount,
+      cancelledCount,
+      avgProgress,
+      overdueCount,
+      completedLateCount,
+      hasIssueCount,
+      missingDataCount,
+      mistakeTaskCount,
+      maxElapsedDays,
+      tasks: sortedTasks,
+    });
+  }
+
+  return summaries.sort((a, b) => {
+    if (b.mistakeTaskCount !== a.mistakeTaskCount) {
+      return b.mistakeTaskCount - a.mistakeTaskCount;
+    }
+    if (b.totalActiveTasks !== a.totalActiveTasks) {
+      return b.totalActiveTasks - a.totalActiveTasks;
+    }
+    return a.name.localeCompare(b.name, 'vi');
+  });
 }

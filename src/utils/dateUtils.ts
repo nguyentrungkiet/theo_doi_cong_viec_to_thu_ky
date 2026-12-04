@@ -19,6 +19,26 @@ export function addDaysIso(baseIso: string, days: number): string {
 }
 
 /**
+ * Tính số ngày chênh lệch (toIso - fromIso) theo lịch chuẩn, tránh lệch múi giờ/DST.
+ * Trả về null nếu thiếu dữ liệu hoặc định dạng không hợp lệ.
+ */
+export function diffDaysIso(
+  fromIso: string | null | undefined,
+  toIso: string | null | undefined
+): number | null {
+  if (!fromIso || !toIso) return null;
+  const fromParts = fromIso.split('-').map(Number);
+  const toParts = toIso.split('-').map(Number);
+  if (fromParts.length !== 3 || toParts.length !== 3) return null;
+  const [fy, fm, fd] = fromParts;
+  const [ty, tm, td] = toParts;
+  if (!isValidYmd(fy, fm, fd) || !isValidYmd(ty, tm, td)) return null;
+  const fromUtc = Date.UTC(fy, fm - 1, fd);
+  const toUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((toUtc - fromUtc) / 86_400_000);
+}
+
+/**
  * Chuẩn hóa chuỗi ngày từ Google Sheets (YYYY-MM-DD, dd/MM/yyyy, ISO timestamp, v.v.)
  * về YYYY-MM-DD. Trả về null nếu rỗng hoặc không hợp lệ.
  */

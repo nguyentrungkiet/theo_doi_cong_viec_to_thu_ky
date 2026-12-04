@@ -97,6 +97,30 @@ export interface TaskItem {
   deadlineStatusLabel: string;
   sheetTinhTrangHan?: string;
   isMockLabeled: boolean;
+  elapsedDays: number | null;
+  elapsedDaysSource: 'start' | 'received' | null;
+  daysUntilDeadline: number | null;
+  daysSinceLastUpdate: number | null;
+  errorReasons: string[];
+  hasMistake: boolean;
+}
+
+export interface PersonSummary {
+  name: string;
+  vaiTro?: string;
+  totalActiveTasks: number;
+  inProgressCount: number;
+  pendingCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  avgProgress: number;
+  overdueCount: number;
+  completedLateCount: number;
+  hasIssueCount: number;
+  missingDataCount: number;
+  mistakeTaskCount: number;
+  maxElapsedDays: number | null;
+  tasks: TaskItem[];
 }
 
 export interface TaskUpdateLog {

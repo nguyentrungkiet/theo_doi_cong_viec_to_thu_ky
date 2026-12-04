@@ -12,6 +12,7 @@ import { AttentionTable } from './components/AttentionTable';
 import { ChartsGrid } from './components/ChartsGrid';
 import { Header } from './components/Header';
 import { KpiCards, KpiQuickFilterKey } from './components/KpiCards';
+import { StaffStatsSection } from './components/StaffStatsSection';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksTable } from './components/TasksTable';
 import { appConfig } from './config/env';
@@ -20,7 +21,7 @@ import { fetchGoogleSheetsData } from './services/sheetsClient';
 import { DashboardDataset, FilterState, TaskItem } from './types/task';
 import { getPresetDateRange, PeriodPreset } from './utils/dateUtils';
 import { DEFAULT_FILTERS, filterAndSortTasks } from './utils/filters';
-import { buildChartData, computeKpiMetrics, getAttentionTasks } from './utils/metrics';
+import { buildChartData, buildPersonStats, computeKpiMetrics, getAttentionTasks } from './utils/metrics';
 
 function uniqueSorted(values: string[]): string[] {
   return Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
@@ -187,6 +188,11 @@ export function App() {
   const attentionTasks = useMemo(
     () => getAttentionTasks(periodFilteredTasks),
     [periodFilteredTasks]
+  );
+
+  const personStats = useMemo(
+    () => buildPersonStats(periodFilteredTasks, dataset?.staff ?? []),
+    [periodFilteredTasks, dataset?.staff]
   );
 
   const filteredTableTasks = useMemo(
@@ -356,6 +362,12 @@ export function App() {
               metrics={kpiMetrics}
               activeQuickFilter={activeQuickFilter}
               onQuickFilter={handleKpiQuickFilter}
+            />
+
+            <StaffStatsSection
+              personStats={personStats}
+              onSelectTask={setSelectedTask}
+              onFilterByOwner={handleChartOwnerSelect}
             />
 
             <ChartsGrid

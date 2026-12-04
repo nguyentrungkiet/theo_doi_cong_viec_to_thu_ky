@@ -159,6 +159,11 @@ export const AttentionTable: React.FC<AttentionTableProps> = ({ tasks, onSelectT
                       >
                         {formatDateVi(task.hanHoanThanh)}
                       </span>
+                      {task.elapsedDays !== null && (
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          Đã chạy {task.elapsedDays} ngày
+                        </div>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge task={task} />
