@@ -44,6 +44,7 @@ function buildUserPrompt(body: AiRequestBody): { prompt: string; maxTokens: numb
       maxTokens: 320,
       prompt: `Hãy soạn 1 tin nhắn ngắn gọn (khoảng 4-7 dòng, sẵn sàng gửi qua Zalo hoặc Email) gửi cho "${body.targetPerson || 'cán bộ phụ trách'}".
 Sắc thái: ${toneGuide[tone]}
+Yêu cầu định dạng: TUYỆT ĐỐI KHÔNG dùng ký tự Markdown như **, *, #, _. Chỉ dùng văn bản thuần, xuống dòng rõ ràng để dán trực tiếp vào Zalo/Email.
 Chỉ nêu các công việc đang quá hạn, sắp đến hạn, có vướng mắc hoặc đang thực hiện của người này trong dữ liệu sau:
 ${contextStr}`,
     };
@@ -52,19 +53,20 @@ ${contextStr}`,
   if (body.mode === 'briefing') {
     return {
       maxTokens: 550,
-      prompt: `Hãy lập bản Tóm tắt Giao ban Điều hành (ngắn gọn, sẵn sàng copy gửi Zalo/Email cho Lãnh đạo) từ dữ liệu sau:
+      prompt: `Hãy lập bản Tóm tắt Giao ban Điều hành (ngắn gọn, chuyên nghiệp) từ dữ liệu sau:
 ${contextStr}
 
-Cấu trúc gồm 3 phần ngắn:
-1. Toàn cảnh nhanh (tổng việc, tỷ lệ xong, điểm sức khỏe).
-2. Điểm nóng & Sai sót theo từng người (ai quá hạn, trễ hạn, vướng mắc, thiếu dữ liệu, việc chạy lâu nhất).
-3. Đề xuất việc Lãnh đạo cần chỉ đạo/quyết ngay.`,
+Cấu trúc gồm 3 phần ngắn (dùng tiêu đề ### cho 3 phần):
+### 1. Toàn cảnh nhanh
+### 2. Điểm nóng & Sai sót theo từng người
+### 3. Đề xuất việc Lãnh đạo cần chỉ đạo ngay`,
     };
   }
 
   return {
     maxTokens: 500,
     prompt: `Câu hỏi của Lãnh đạo: "${body.question || 'Tóm tắt tình hình công việc hiện tại'}"
+Trả lời ngắn gọn, gom nhóm hợp lý (không lặp lại tên người chủ trì ở từng dòng nếu đang liệt kê cho 1 người).
 
 Dữ liệu hiện tại:
 ${contextStr}`,

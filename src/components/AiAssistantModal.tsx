@@ -29,6 +29,93 @@ const QUICK_QUESTIONS = [
   'Những việc nào có nguy cơ trễ hạn trong 7 ngày tới?',
 ];
 
+function stripMarkdownForCopy(text: string): string {
+  return text
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .trim();
+}
+
+function renderInlineFormatted(text: string): React.ReactNode[] {
+  // Tách **in đậm** và mã công việc (CV-001, DEMO-2026-004, ...)
+  const parts = text.split(/(\*\*[^*]+\*\*|\b(?:CV|DEMO)-[A-Za-z0-9-]+\b)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      const inner = part.slice(2, -2);
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {renderInlineFormatted(inner)}
+        </strong>
+      );
+    }
+    if (/^(?:CV|DEMO)-[A-Za-z0-9-]+$/.test(part)) {
+      return (
+        <span
+          key={idx}
+          className="inline-block rounded bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-700"
+        >
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+const FormattedAiResponse: React.FC<{ content: string }> = ({ content }) => {
+  const lines = content.split(/\r?\n/);
+
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed text-slate-700">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) {
+          return <div key={idx} className="h-1.5" />;
+        }
+
+        const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <h4
+              key={idx}
+              className="mt-3 border-b border-slate-200 pb-1 text-sm font-bold text-brand-900 first:mt-0"
+            >
+              {renderInlineFormatted(headingMatch[1])}
+            </h4>
+          );
+        }
+
+        const numberedMatch = line.match(/^(\d+)\.\s+(.+)$/);
+        if (numberedMatch) {
+          return (
+            <div key={idx} className="mt-2 flex items-start gap-2 pt-1">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-800">
+                {numberedMatch[1]}
+              </span>
+              <div className="flex-1 font-medium text-slate-900">
+                {renderInlineFormatted(numberedMatch[2])}
+              </div>
+            </div>
+          );
+        }
+
+        const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-3">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+              <div className="flex-1">{renderInlineFormatted(bulletMatch[1])}</div>
+            </div>
+          );
+        }
+
+        return <p key={idx}>{renderInlineFormatted(line)}</p>;
+      })}
+    </div>
+  );
+};
+
 export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
   isOpen,
   onClose,
@@ -94,7 +181,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
 
   const handleCopy = async () => {
     if (!answer) return;
-    await navigator.clipboard.writeText(answer);
+    await navigator.clipboard.writeText(stripMarkdownForCopy(answer));
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   };
@@ -253,9 +340,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({
                   </button>
                 </div>
               </div>
-              <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
-                {answer}
-              </div>
+              <FormattedAiResponse content={answer} />
             </div>
           )}
         </div>
