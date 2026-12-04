@@ -76,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     type="button"
                     onClick={onToggleAutoRefresh}
-                    className="underline decoration-blue-300/50 underline-offset-2 hover:text-white"
+                    className="inline-flex min-h-[32px] items-center rounded-md bg-white/10 px-2.5 py-1 text-xs underline decoration-blue-300/50 underline-offset-2 hover:bg-white/20 hover:text-white"
                   >
                     Tự làm mới ({Math.round(autoRefreshSeconds / 60)} phút):{' '}
                     {autoRefreshEnabled ? 'Đang bật' : 'Đang tắt'}

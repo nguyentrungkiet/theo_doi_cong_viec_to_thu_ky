@@ -80,19 +80,21 @@ export const ChartsGrid: React.FC<ChartsGridProps> = ({
             <EmptyChart />
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={byStatus} margin={{ top: 8, right: 12, left: -16, bottom: 20 }}>
+              <BarChart
+                data={byStatus}
+                layout="vertical"
+                margin={{ top: 8, right: 20, left: 8, bottom: 8 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
+                <YAxis
+                  type="category"
                   dataKey="name"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  interval={0}
-                  angle={-15}
-                  textAnchor="end"
-                  height={48}
+                  width={126}
+                  tick={{ fontSize: 11, fill: '#334155' }}
                 />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} />
                 <Tooltip formatter={(val: number) => [`${val} việc`, 'Số lượng']} />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                   {byStatus.map((entry, idx) => (
                     <Cell
                       key={entry.name}

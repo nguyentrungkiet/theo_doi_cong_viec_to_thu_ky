@@ -9,13 +9,32 @@ import {
 } from 'lucide-react';
 import { KpiMetrics } from '../types/task';
 
+export type KpiQuickFilterKey =
+  | 'all'
+  | 'in_progress'
+  | 'completed'
+  | 'overdue'
+  | 'due_soon'
+  | 'needs_attention';
+
 interface KpiCardsProps {
   metrics: KpiMetrics;
+  onQuickFilter?: (key: KpiQuickFilterKey) => void;
 }
 
-export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
-  const cards = [
+export const KpiCards: React.FC<KpiCardsProps> = ({ metrics, onQuickFilter }) => {
+  const cards: Array<{
+    key: KpiQuickFilterKey;
+    title: string;
+    value: number;
+    subtitle: string;
+    icon: React.FC<{ className?: string }>;
+    accent: string;
+    iconBg: string;
+    valueColor: string;
+  }> = [
     {
+      key: 'all',
       title: 'Tổng số công việc',
       value: metrics.totalActiveTasks,
       subtitle:
@@ -28,6 +47,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
       valueColor: 'text-slate-900',
     },
     {
+      key: 'in_progress',
       title: 'Đang thực hiện',
       value: metrics.inProgressCount,
       subtitle: 'Công việc đang triển khai xử lý',
@@ -37,6 +57,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
       valueColor: 'text-blue-700',
     },
     {
+      key: 'completed',
       title: 'Đã hoàn thành',
       value: metrics.completedCount,
       subtitle: `Tỷ lệ: ${metrics.completionRate}% (${metrics.filterPeriodLabel})`,
@@ -46,6 +67,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
       valueColor: 'text-emerald-700',
     },
     {
+      key: 'overdue',
       title: 'Quá hạn',
       value: metrics.overdueCount,
       subtitle: 'Hạn hoàn thành trước hôm nay',
@@ -55,6 +77,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
       valueColor: metrics.overdueCount > 0 ? 'text-red-600' : 'text-slate-900',
     },
     {
+      key: 'due_soon',
       title: 'Sắp đến hạn (7 ngày)',
       value: metrics.dueSoonCount,
       subtitle: 'Từ hôm nay đến hết 7 ngày tới',
@@ -64,6 +87,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
       valueColor: metrics.dueSoonCount > 0 ? 'text-amber-700' : 'text-slate-900',
     },
     {
+      key: 'needs_attention',
       title: 'Chờ lãnh đạo chỉ đạo',
       value: metrics.needsLeadershipCount,
       subtitle: 'Cần ý kiến chỉ đạo của lãnh đạo Viện',
@@ -76,16 +100,19 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
 
   return (
     <section aria-label="Chỉ số tổng quan">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
-            <div
+            <button
               key={card.title}
-              className={`rounded-xl border border-slate-200 border-l-4 ${card.accent} bg-white p-4 shadow-sm transition hover:shadow-md`}
+              type="button"
+              onClick={() => onQuickFilter?.(card.key)}
+              title="Nhấn để lọc nhanh danh sách bên dưới"
+              className={`group rounded-xl border border-slate-200 border-l-4 ${card.accent} bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-500`}
             >
               <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 group-hover:text-brand-700">
                   {card.title}
                 </p>
                 <div className={`rounded-lg p-1.5 ${card.iconBg}`}>
@@ -96,7 +123,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ metrics }) => {
                 {card.value}
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{card.subtitle}</p>
-            </div>
+            </button>
           );
         })}
       </div>

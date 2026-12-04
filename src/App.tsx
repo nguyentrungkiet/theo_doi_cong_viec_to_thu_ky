@@ -3,7 +3,7 @@ import { AlertCircle, FlaskConical, Info, Loader2, RefreshCw } from 'lucide-reac
 import { AttentionTable } from './components/AttentionTable';
 import { ChartsGrid } from './components/ChartsGrid';
 import { Header } from './components/Header';
-import { KpiCards } from './components/KpiCards';
+import { KpiCards, KpiQuickFilterKey } from './components/KpiCards';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksTable } from './components/TasksTable';
 import { appConfig } from './config/env';
@@ -87,6 +87,34 @@ export function App() {
   const handleResetFilters = useCallback(() => {
     setFilters(DEFAULT_FILTERS);
     setPage(1);
+  }, []);
+
+  const handleKpiQuickFilter = useCallback((key: KpiQuickFilterKey) => {
+    setFilters((prev) => {
+      const base: FilterState = {
+        ...DEFAULT_FILTERS,
+        dateFrom: prev.dateFrom,
+        dateTo: prev.dateTo,
+        dateField: prev.dateField,
+      };
+      switch (key) {
+        case 'in_progress':
+          return { ...base, trangThai: 'Đang thực hiện' };
+        case 'completed':
+          return { ...base, trangThai: 'Hoàn thành' };
+        case 'overdue':
+          return { ...base, tinhTrangHan: 'overdue' };
+        case 'due_soon':
+          return { ...base, tinhTrangHan: 'due_soon' };
+        case 'needs_attention':
+          return { ...base, onlyNeedsAttention: true };
+        case 'all':
+        default:
+          return base;
+      }
+    });
+    setPage(1);
+    document.getElementById('tasks-section')?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
   // Lọc theo khoảng thời gian để tính KPI & biểu đồ theo đúng kỳ lọc đang áp dụng
@@ -242,7 +270,7 @@ export function App() {
           </div>
         ) : dataset ? (
           <>
-            <KpiCards metrics={kpiMetrics} />
+            <KpiCards metrics={kpiMetrics} onQuickFilter={handleKpiQuickFilter} />
 
             <ChartsGrid
               byStatus={chartData.byStatus}
