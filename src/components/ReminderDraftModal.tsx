@@ -97,9 +97,10 @@ export const ReminderDraftModal: React.FC<ReminderDraftModalProps> = ({
     window.setTimeout(() => setCopied(false), 2000);
   };
 
-  const mailtoHref = `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(
-    `[Tổ Thư ký] Đôn đốc tiến độ công việc - ${person.name}`
-  )}&body=${encodeURIComponent(draft)}`;
+  const subject = `[Tổ Thư ký] Đôn đốc tiến độ công việc - ${person.name}`;
+  const gmailHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    email || ''
+  )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(draft)}`;
 
   return (
     <div
@@ -201,14 +202,16 @@ export const ReminderDraftModal: React.FC<ReminderDraftModalProps> = ({
             </button>
 
             <a
-              href={draft.trim() ? mailtoHref : undefined}
+              href={draft.trim() ? gmailHref : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
               aria-disabled={!draft.trim()}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 ${
                 !draft.trim() ? 'pointer-events-none opacity-50' : ''
               }`}
             >
-              <Mail className="h-3.5 w-3.5" />
-              {email ? `Mở Email (${email})` : 'Mở Email'}
+              <Mail className="h-3.5 w-3.5 text-red-600" />
+              {email ? `Mở Gmail (${email})` : 'Mở Gmail'}
             </a>
           </div>
         </div>
